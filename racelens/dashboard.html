@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F1 Race Lens</title>
+<style>
+:root{--bg:#f2f3f5;--card:#fff;--ink:#16181d;--mut:#5d636e;--line:#dcdfe5;--acc:#c2321f;--S:#d5281f;--M:#d9a400;--H:#9aa0ab;--I:#2e9e4f;--W:#2a6fd0;--U:#777}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--ink:#eceef2;--mut:#9aa1ad;--line:#2b3039;--acc:#ff7a66;--H:#c9ced6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:26px 18px 60px}
+h1{font-size:28px;margin:0 0 4px;letter-spacing:-.02em;line-height:1.2}h2{font-size:18px;margin:0 0 4px}
+p{margin:0 0 10px;max-width:72ch}.mut{color:var(--mut)}.small{font-size:13px}a{color:var(--acc)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0 6px}
+label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;max-width:100%}
+nav{display:flex;gap:4px;margin:12px 0 18px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{border:0;background:none;color:var(--mut);font:inherit;font-weight:600;padding:10px 12px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+section[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px;min-width:0}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:620px){#qs,#gs,#ls,#ts,#ws{overflow-x:auto}#qs svg,#gs svg,#ls svg,#ts svg,#ws svg{width:760px}}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}.wrap{padding:20px 12px 50px}.card{padding:14px}}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px;font-family:inherit}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:13.5px;margin:4px 0 8px}.key svg{display:inline-block;width:26px;height:10px;margin-right:6px;vertical-align:middle}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12.5px;color:var(--mut);font-weight:600}
+th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}
+.read{min-height:22px;font-size:13.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+</style></head>
+<body><div class="wrap">
+<h1 id="ttl"></h1><p class="mut" id="sub"></p>
+<div class="bar"><label>Race<select id="race"></select></label><label>Driver<select id="a"></select></label><label>Compare with<select id="b"></select></label></div>
+<nav role="tablist" id="nav"></nav>
+<section id="q"><div class="card"><h2 id="qh"></h2><div class="key" id="qk"></div><div id="qs"></div><div class="read" id="qr">Move across the chart to read the values.</div></div>
+<div class="two"><div class="card"><h2>Where the time was won</h2><p class="mut small" id="cn"></p><div id="cg"></div></div><div class="card"><h2>Track map</h2><p class="mut small">Coloured by who gained time in each corner section.</p><div id="map"></div></div></div></section>
+<section id="r" hidden><div class="card"><h2 id="gh"></h2><p class="mut small" id="gn"></p><div id="gs"></div></div>
+<div class="card"><h2>Lap times</h2><p class="mut small">Pit laps and very slow laps are off the top of the chart.</p><div class="key" id="lk"></div><div id="ls"></div></div>
+<div class="card"><h2>Tyre strategy</h2><p class="mut small">In the order they crossed the line, before any time penalties.</p><div class="key" id="tk"></div><div id="ts"></div></div></section>
+<section id="t" hidden><div class="card"><h2 id="wh"></h2><p class="mut small" id="wn"></p><div id="ws"></div><p class="mut small" id="wx" style="margin-top:10px"></p></div>
+<div class="card"><h2>Tyre wear across the season</h2><p class="mut small">Seconds lost per lap of tyre age. A dash means that tyre wasn't used enough to measure. Grey means the estimate isn't reliable.</p><div class="scroll"><table id="wt"></table></div></div></section>
+<footer class="small mut"><p id="ft"></p><p>Data: <a href="https://github.com/TracingInsights">TracingInsights</a> (Apache 2.0), built with FastF1. Unofficial and not associated with Formula 1.</p></footer>
+</div>
+<script id="d" type="application/json">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('d').textContent),$=i=>document.getElementById(i),R=D.races;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mmss=t=>t==null?'':`${Math.floor(t/60)}:${(t%60).toFixed(3).padStart(6,'0')}`,last=n=>n.split(' ').slice(1).join(' ')||n;
+const TY={S:'Soft',M:'Medium',H:'Hard',I:'Intermediate',W:'Wet',U:'Unknown'};
+$('ttl').textContent=`F1 ${D.year}: how races and laps were won`;
+$('race').innerHTML=R.map((r,i)=>`<option value="${i}">${esc(r.event)}</option>`).join('');$('race').value=R.length-1;
+const tabs=[['q','Qualifying lap'],['r','Race'],['t','Tyre wear']];
+$('nav').innerHTML=tabs.map(([i,l],k)=>`<button role="tab" aria-selected="${!k}" data-t="${i}">${l}</button>`).join('');
+$('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;tabs.forEach(([i])=>$(i).hidden=i!==t);[...$('nav').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t))};
+let r,A,B,ca,cb,dash;
+const nm=d=>esc(last(r.drivers[d].name));
+function rgb(h){return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
+// Team colours that are too pale or too dark for the page are nudged until readable.
+function safe(h){const dark=matchMedia('(prefers-color-scheme:dark)').matches;let c=rgb(h);for(let i=0;i<12;i++){const l=(.2126*c[0]+.7152*c[1]+.0722*c[2])/255;if(dark?l>.33:l<.55)break;c=c.map(v=>dark?v+(255-v)*.15:v*.9)}return`rgb(${c.map(Math.round)})`}
+const line=(c,d)=>`<svg viewBox="0 0 26 10"><line x1="0" x2="26" y1="5" y2="5" stroke="${c}" stroke-width="3" ${d?'stroke-dasharray="6 4"':''}/></svg>`;
+const key=()=>`<span>${line(ca)}${nm(A)}</span><span>${line(cb,dash)}${nm(B)}</span>`;
+function setRace(keep){r=R[$('race').value];const o=[...r.order,...Object.keys(r.quali).filter(d=>!r.order.includes(d))].sort((x,y)=>r.drivers[x].name.localeCompare(r.drivers[y].name));
+ const h=o.map(d=>`<option value="${d}">${esc(r.drivers[d].name)}</option>`).join('');$('a').innerHTML=$('b').innerHTML=h;
+ $('a').value=keep&&o.includes(A)?A:r.order[0];$('b').value=keep&&o.includes(B)&&B!==$('a').value?B:r.order.find(d=>d!==$('a').value);draw()}
+$('race').onchange=()=>setRace(true);$('a').onchange=$('b').onchange=()=>draw();
+const path=(x,y)=>{let s='',p=0;for(let i=0;i<x.length;i++){if(y[i]==null||!isFinite(y[i])){p=0;continue}s+=(p?'L':'M')+x[i].toFixed(1)+' '+y[i].toFixed(1);p=1}return s};
+const ticks=(a,b,n)=>{const s0=(b-a)/n||1,p=10**Math.floor(Math.log10(s0)),s=[1,2,5,10].map(k=>k*p).find(k=>k>=s0*.99)||10*p,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9;v+=s)o.push(+v.toFixed(6));return o};
+function draw(){A=$('a').value;B=$('b').value;ca=safe(r.drivers[A].color);cb=safe(r.drivers[B].color);dash=r.drivers[A].team===r.drivers[B].team;if(dash)cb='var(--ink)';dash=true;
+ const dt=new Date(r.date+'T12:00');$('sub').textContent=`${r.event}, ${dt.toLocaleDateString([], {day:'numeric',month:'long',year:'numeric'})}. Won by ${r.drivers[r.order[0]].name} over ${r.laps} laps.${r.temp?` Track ${r.temp}°C`:''}${r.rain?', with rain':''}.`;
+ quali();race();tyres()}
+function quali(){const a=r.quali[A],b=r.quali[B];['qs','cg','map','qk','cn'].forEach(i=>$(i).innerHTML='');
+ if(A===B){$('qh').textContent='Choose two different drivers';return}
+ if(!a?.s||!b?.s){$('qh').textContent=`No full qualifying lap for ${last(r.drivers[!a?.s?A:B].name)}`;return}
+ const g=b.time-a.time,f=g>=0?A:B;$('qh').innerHTML=g===0?`${nm(A)} and ${nm(B)} set the same time`:`${nm(f)} was ${Math.abs(g).toFixed(3)}s faster`;
+ $('qk').innerHTML=`<span>${line(ca)}${nm(A)} ${mmss(a.time)}</span><span>${line(cb,1)}${nm(B)} ${mmss(b.time)}</span>`;
+ const n=a.s.length,X=i=>44+i/(n-1)*940,xs=[...Array(n).keys()].map(X),lo=Math.min(...a.s,...b.s)-10,hi=Math.max(...a.s,...b.s)+5,Y=v=>250-(v-lo)/(hi-lo)*225;
+ const dl=b.t.map((v,i)=>v-a.t[i]),m=Math.max(.05,...dl.map(Math.abs)),Z=v=>345-v/m*48;
+ const every=r.turns.n.length>18?2:1;
+ $('qs').innerHTML=`<svg id="sv" viewBox="0 0 1000 430" role="img" aria-label="Speed and time gap around the lap">
+ ${ticks(lo,hi,4).map(v=>`<line x1="44" x2="984" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="38" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')}
+ ${r.turns.f.map((v,i)=>`<line x1="${X(v*(n-1))}" x2="${X(v*(n-1))}" y1="22" y2="400" stroke="var(--line)" stroke-dasharray="2 4"/>${i%every?'':`<text x="${X(v*(n-1))}" y="417" text-anchor="middle">${r.turns.n[i]}</text>`}`).join('')}
+ <text x="44" y="14">Speed (km/h)</text><path d="${path(xs,a.s.map(Y))}" fill="none" stroke="${ca}" stroke-width="2.4"/><path d="${path(xs,b.s.map(Y))}" fill="none" stroke="${cb}" stroke-width="2" stroke-dasharray="6 4"/>
+ <text x="44" y="284">Time gap (s): above the line, ${nm(A)} is ahead</text><line x1="44" x2="984" y1="345" y2="345" stroke="var(--mut)"/><text x="38" y="349" text-anchor="end">0</text><text x="38" y="${Z(m)+4}" text-anchor="end">${m.toFixed(2)}</text>
+ <path d="${path(xs,dl.map(Z))}" fill="none" stroke="var(--ink)" stroke-width="2.2"/><text x="984" y="430" text-anchor="end">Corner number</text><line id="cur" y1="22" y2="400" stroke="var(--ink)" visibility="hidden"/></svg>`;
+ const sv=$('sv');sv.onpointermove=e=>{const q=sv.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.round(((e.clientX-q.left)/q.width*1000-44)/940*(n-1))));$('cur').setAttribute('x1',X(i));$('cur').setAttribute('x2',X(i));$('cur').setAttribute('visibility','visible');
+ $('qr').innerHTML=`${Math.round(i/(n-1)*r.length)} m: ${nm(A)} ${a.s[i]} km/h, ${a.th[i]}% throttle${a.b[i]==='1'?', braking':''}. ${nm(B)} ${b.s[i]} km/h, ${b.th[i]}% throttle${b.b[i]==='1'?', braking':''}. Gap ${Math.abs(dl[i]).toFixed(3)}s to ${dl[i]>=0?nm(A):nm(B)}.`};
+ const E=r.turns.edges,gn=E.slice(1).map((e,i)=>dl[e]-dl[E[i]]),k=gn.length,mx=Math.max(...gn.map(Math.abs),.01),bw=Math.min(40,560/k);
+ const best=gn.map((v,i)=>[v,i]).filter(v=>g>=0?v[0]>0:v[0]<0).sort((x,y)=>Math.abs(y[0])-Math.abs(x[0])).slice(0,3);
+ $('cn').innerHTML=r.turns.n.length&&best.length?`${nm(f)} gained most at ${best.map(v=>`turn${r.turns.g[v[1]].includes('-')?'s':''} ${r.turns.g[v[1]]} (${Math.abs(v[0]).toFixed(3)}s)`).join(', ')}. The bars add up to the full gap. Corners very close together are grouped, and gaps of a few hundredths are within the error of the data.`:'';
+ const bx=i=>40+i*(560/k);$('cg').innerHTML=`<svg viewBox="0 0 610 250" role="img" aria-label="Time gained by corner"><line x1="40" x2="600" y1="118" y2="118" stroke="var(--mut)"/><text x="34" y="26" text-anchor="end">${mx.toFixed(2)}</text><text x="34" y="122" text-anchor="end">0</text>${gn.map((v,i)=>{const h=Math.abs(v)/mx*96;return`<rect x="${bx(i)+2}" width="${Math.max(3,560/k-4)}" y="${v>=0?118-h:118}" height="${h}" rx="2" fill="${v>=0?ca:cb}"><title>Turn ${r.turns.g[i]??''}: ${Math.abs(v).toFixed(3)}s to ${v>=0?nm(A):nm(B)}</title></rect><text x="${bx(i)+280/k}" y="232" text-anchor="middle" style="font-size:${k>14?9.5:11}px">${r.turns.g[i]??''}</text>`}).join('')}<text x="600" y="248" text-anchor="end">Corner number</text></svg><div class="key"><span><i class="sw" style="background:${ca}"></i>${nm(A)} gained (up)</span><span><i class="sw" style="background:${cb}"></i>${nm(B)} gained (down)</span></div>`;
+ const[x,y]=r.track,x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),s=Math.min(360/(x1-x0),320/(y1-y0)),px=x.map(v=>20+(v-x0)*s),py=y.map(v=>20+(y1-v)*s);
+ $('map').innerHTML=`<svg viewBox="0 0 ${(x1-x0)*s+40} ${(y1-y0)*s+40}" style="max-height:340px" role="img" aria-label="Track map">${E.slice(1).map((e,i)=>`<path d="${path(px.slice(E[i],e+1),py.slice(E[i],e+1))}" fill="none" stroke="${gn[i]>=0?ca:cb}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}${r.turns.f.map((v,i)=>{const j=Math.round(v*(n-1));return`<text x="${px[j]}" y="${py[j]+3.5}" text-anchor="middle" style="font-size:9.5px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:3px">${r.turns.n[i]}</text>`}).join('')}<circle cx="${px[0]}" cy="${py[0]}" r="5" fill="var(--ink)"><title>Start line</title></circle></svg>`}
+const X=l=>44+(l-1)/(r.laps-1)*940;
+const neutral=(y0,y1)=>r.neutral.map(l=>`<rect x="${X(l)-470/r.laps}" width="${940/r.laps+.5}" y="${y0}" height="${y1-y0}" fill="var(--M)" opacity=".2"/>`).join('');
+const axis=y=>ticks(1,r.laps,8).filter(v=>v>=1).map(v=>`<text x="${X(v)}" y="${y}" text-anchor="middle">${v}</text>`).join('')+`<text x="984" y="${y+15}" text-anchor="end">Lap</text>`;
+function race(){const a=r.race[A],b=r.race[B];['gs','ls','lk','gn'].forEach(i=>$(i).innerHTML='');
+ $('tk').innerHTML=Object.keys(TY).filter(k=>Object.values(r.race).some(v=>v.tyre.includes(k))).map(k=>`<span><i class="sw" style="background:var(--${k})"></i>${TY[k]}</span>`).join('');
+ const O=r.order;$('ts').innerHTML=`<svg viewBox="0 0 1000 ${O.length*22+34}" role="img" aria-label="Tyre strategy by driver">${O.map((d,i)=>{const v=r.race[d],y=i*22+4;let h='',s=0;for(let j=1;j<=v.lap.length;j++)if(j===v.lap.length||v.stint[j]!==v.stint[s]||v.tyre[j]!==v.tyre[s]){const w0=90+(v.lap[s]-1)/r.laps*890,w1=90+v.lap[j-1]/r.laps*890;h+=`<rect x="${w0}" y="${y}" width="${Math.max(1,w1-w0-2)}" height="15" rx="3" fill="var(--${v.tyre[s]})"><title>${esc(r.drivers[d].name)}: ${TY[v.tyre[s]]}, laps ${v.lap[s]} to ${v.lap[j-1]}</title></rect>`;s=j}
+ return`<text x="0" y="${y+12}" style="fill:var(--ink);${d===A||d===B?'font-weight:700':''}">${i+1} ${d}</text>${h}${v.n<r.laps-3?`<text x="${96+v.n/r.laps*890}" y="${y+12}">out, lap ${v.n}</text>`:''}`}).join('')}${ticks(0,r.laps,8).map(v=>`<text x="${90+v/r.laps*890}" y="${O.length*22+20}" text-anchor="middle">${v}</text>`).join('')}</svg>`;
+ if(A===B||!a||!b){$('gh').textContent=A===B?'Choose two different drivers':'One of these drivers did not race';return}
+ const ib=Object.fromEntries(b.lap.map((l,i)=>[l,b.ses[i]])),g=a.lap.map((l,i)=>ib[l]==null||a.ses[i]==null?null:ib[l]-a.ses[i]),ok=g.filter(v=>v!=null);
+ if(!ok.length){$('gh').textContent='These drivers never completed the same lap';return}
+ const e=ok.at(-1),el=a.lap[g.lastIndexOf(e)],m=Math.max(1,...ok.map(Math.abs)),Y=v=>125-v/m*108;
+ $('gh').innerHTML=el>=r.laps?`${nm(e>=0?A:B)} finished ${Math.abs(e).toFixed(1)}s ahead`:`${nm(e>=0?A:B)} was ${Math.abs(e).toFixed(1)}s ahead on lap ${el}, their last lap together`;
+ const pa=a.pace,pb=b.pace;$('gn').innerHTML=`Above the line, ${nm(A)} is ahead on the road. Shaded laps were mostly under yellow flags or a safety car.${pa&&pb?` Typical clean lap: ${nm(A)} ${mmss(pa)}, ${nm(B)} ${mmss(pb)}.`:''}`;
+ $('gs').innerHTML=`<svg viewBox="0 0 1000 285" role="img" aria-label="Gap between drivers by lap">${neutral(12,238)}${[-1,-.5,0,.5,1].map(f=>`<line x1="44" x2="984" y1="${Y(f*m)}" y2="${Y(f*m)}" stroke="var(--${f?'line':'mut'})"/><text x="38" y="${Y(f*m)+4}" text-anchor="end">${Math.abs(f*m).toFixed(m<10?1:0)}</text>`).join('')}<path d="${path(a.lap.map(X),g.map(v=>v==null?null:Y(v)))}" fill="none" stroke="var(--ink)" stroke-width="2.4"/><text x="50" y="24" style="fill:${ca};font-weight:700">${nm(A)} ahead</text><text x="50" y="234" style="fill:${cb};font-weight:700">${nm(B)} ahead</text>${axis(258)}</svg>`;
+ const all=[...a.time,...b.time].filter(v=>v!=null).sort((x,y)=>x-y),lo=all[0]-.3,md=all[Math.floor(all.length/2)],hi=Math.max(md+4,all[Math.floor(all.length*.85)]),T=v=>v==null||v>hi?null:240-(v-lo)/(hi-lo)*222;
+ $('lk').innerHTML=key();$('ls').innerHTML=`<svg viewBox="0 0 1000 285" role="img" aria-label="Lap times">${neutral(12,240)}${ticks(lo,hi,4).map(v=>`<line x1="44" x2="984" y1="${T(v)}" y2="${T(v)}" stroke="var(--line)"/><text x="38" y="${T(v)+4}" text-anchor="end">${Math.floor(v/60)}:${String(+(v%60).toFixed(1)).padStart(2,'0')}</text>`).join('')}<path d="${path(a.lap.map(X),a.time.map(T))}" fill="none" stroke="${ca}" stroke-width="2.4"/><path d="${path(b.lap.map(X),b.time.map(T))}" fill="none" stroke="${cb}" stroke-width="2" stroke-dasharray="6 4"/>${axis(260)}</svg>`}
+const NAME={SOFT:'Soft',MEDIUM:'Medium',HARD:'Hard'};
+// Tyre age has to improve predictions on unseen stints before we make any claim about wear.
+const useful=t=>t.cv_model<t.cv_no_age;
+function tyres(){const t=r.tyres;$('ws').innerHTML=$('wx').textContent='';
+ if(!t){$('wh').textContent='No tyre estimate for this race';$('wn').textContent='There were too few dry, clean laps to measure wear.';}
+ else{const w=Object.entries(t.wear),sure=!useful(t)?[]:w.filter(([,v])=>v.lo>0).sort((x,y)=>y[1].s-x[1].s);
+ $('wh').textContent=sure.length?`${NAME[sure[0][0]]} tyres lost ${sure[0][1].s.toFixed(2)}s for every lap of age`:useful(t)?'No clear tyre wear in this race':'No reliable tyre wear estimate for this race';
+ $('wn').textContent=(useful(t)?'':'Treat these numbers as a guess: knowing the age of the tyres did not improve predictions here. ')+'Estimated from clean laps, after allowing for each driver, tyre type and the car getting lighter. The thin line is the 95% range.';
+ const lo=Math.min(0,...w.map(v=>v[1].lo)),hi=Math.max(.02,...w.map(v=>v[1].hi)),Xx=v=>90+(v-lo)/(hi-lo)*850;
+ $('ws').innerHTML=`<svg viewBox="0 0 1000 ${w.length*48+42}" role="img" aria-label="Tyre wear by compound">${ticks(lo,hi,6).map(v=>`<line x1="${Xx(v)}" x2="${Xx(v)}" y1="0" y2="${w.length*48}" stroke="var(--${Math.abs(v)<1e-9?'mut':'line'})"/><text x="${Xx(v)}" y="${w.length*48+18}" text-anchor="middle">${v}</text>`).join('')}${w.map(([k,v],i)=>{const y=i*48+12;return`<text x="0" y="${y+17}" style="fill:var(--ink);font-weight:600;font-size:14px">${NAME[k]}</text><rect x="${Math.min(Xx(0),Xx(v.s))}" y="${y}" width="${Math.abs(Xx(v.s)-Xx(0))}" height="24" rx="3" fill="var(--${k[0]})"/><line x1="${Xx(v.lo)}" x2="${Xx(v.hi)}" y1="${y+12}" y2="${y+12}" stroke="var(--ink)" stroke-width="2"/>`}).join('')}<text x="984" y="${w.length*48+33}" text-anchor="end">Seconds lost per lap of tyre age</text></svg>`;
+ $('wx').textContent=`From ${t.laps.toLocaleString()} clean laps. Tested on tyre stints it hadn't seen, the model's typical error was ${t.cv_model.toFixed(2)}s a lap, against ${t.cv_no_age.toFixed(2)}s from the same model without tyre age and ${t.cv_naive.toFixed(2)}s from each driver's average.${w.some(([,v])=>v.hi<0)?' A negative number means cars got faster as the tyres aged, usually because the track was improving faster than the tyres were wearing.':''}`}}
+$('wt').innerHTML='<tr><th>Race</th><th>Soft</th><th>Medium</th><th>Hard</th><th>Track</th></tr>'+R.map(x=>`<tr><td>${esc(x.event.replace(' Grand Prix',''))}${x.rain?' <span class="mut small">rain</span>':''}</td>${['SOFT','MEDIUM','HARD'].map(k=>{const v=x.tyres?.wear[k];return v?`<td ${!useful(x.tyres)||v.lo<=0&&v.hi>=0?'class="mut"':''} title="95% range ${v.lo} to ${v.hi}">${v.s.toFixed(3)}</td>`:'<td class="mut">–</td>'}).join('')}<td class="mut">${x.temp??'–'}°C</td></tr>`).join('');
+$('ft').textContent=`${R.length} race${R.length===1?'':'s'}. Updated ${new Date(D.generated).toLocaleString([], {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}.`;
+setRace(false);
+</script></body></html>
