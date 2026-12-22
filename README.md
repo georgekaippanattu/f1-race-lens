@@ -8,7 +8,10 @@ An interactive dashboard that shows how F1 laps and races were won. Pick a race 
 
 - **Qualifying lap:** speed traces, the time gap around the lap, and which corners decided it.
 - **Race:** the gap between two cars on every lap, lap times, and everyone's tyre strategy.
+- **Replay:** both cars drive the lap again, using the speed, throttle, brake and gear that the cars recorded. Pick any lap of any race, or the 2021 Abu Dhabi title decider.
 - **Tyre wear:** a statistical estimate of how much time each tyre loses per lap, with its uncertainty.
+
+![Replay of the 2021 Abu Dhabi title decider](docs/replay.png)
 
 It covers every race of the season. For 2026, I checked it against a [separate results dataset](https://github.com/toUpperCase78/formula1-datasets): all 23 race winners and pole times matched.
 
@@ -43,10 +46,14 @@ In the other six (Miami, Monaco, Italy, Spain, Azerbaijan and São Paulo) the da
 - **Lining up two laps.** Distance is calculated from speed, so it drifts by a few metres. Laps are compared by share of lap completed and scaled to the official time.
 - **Merging close corners.** That small misalignment made chicanes show a big gain in one corner and an equal loss in the next. Corners under 150 m apart are now one section.
 - **A test with a known answer.** The tyre model is checked on made-up races where the true wear is known.
+- **Race laps load on demand.** A season has about 30,000 laps of car data, far too much for one page. Qualifying laps are built in, and race laps are fetched when you open them.
+- **The real gap in a replay.** Each car's data starts at zero on every lap. The replay lines the two up with the race clock, so an overtake happens where it really did. As a check, the 2021 decider ends with Verstappen about 2.3 seconds ahead, as it did on the day.
 - **A harder baseline.** The first version only compared against driver averages and claimed tyre wear in Monaco, Italy and Spain that the fair test doesn't support. Those claims are gone.
 
 ## Limits
 
+- The cars record their position a few times a second. The replay fills in the rest, so a car's exact place across the track isn't reliable.
+- Some laps were recorded without a position. Those cars are placed on the track map by how far round the lap they are.
 - Traffic isn't modelled, so a car stuck behind another can look like tyre wear.
 - Negative wear, as in Las Vegas, usually means the track improved faster than the tyres wore out.
 - The finishing order is the order cars crossed the line, before time penalties.

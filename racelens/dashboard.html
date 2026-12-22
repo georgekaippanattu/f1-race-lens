@@ -22,7 +22,7 @@ nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
 section[hidden]{display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px;min-width:0}
 .two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:620px){#qs,#gs,#ls,#ts,#ws{overflow-x:auto}#qs svg,#gs svg,#ls svg,#ts svg,#ws svg{width:760px}}
+@media(max-width:620px){#rs,#qs,#gs,#ls,#ts,#ws{overflow-x:auto}#rs svg,#qs svg,#gs svg,#ls svg,#ts svg,#ws svg{width:760px}}
 @media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}.wrap{padding:20px 12px 50px}.card{padding:14px}}
 svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px;font-family:inherit}
 .key{display:flex;flex-wrap:wrap;gap:16px;font-size:13.5px;margin:4px 0 8px}.key svg{display:inline-block;width:26px;height:10px;margin-right:6px;vertical-align:middle}
@@ -30,6 +30,13 @@ svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12.5px;color:var(--mut);font-weight:600}
 th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}
+.play{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:6px 0 12px}.play input[type=range]{flex:1 1 200px;accent-color:var(--acc);height:38px;min-width:0}
+.play button{font:inherit;font-weight:600;color:#fff;background:#c2321f;border:0;border-radius:7px;padding:9px 18px;min-width:88px;cursor:pointer}.play button:disabled{opacity:.5;cursor:default}
+.cams{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.cams{grid-template-columns:1fr}}
+.cams>div{border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}.cams p{margin:0;padding:6px 10px}
+.tag rect{fill:#14161a}.tag text{fill:#fff;font-weight:700}
+.dash{display:grid;grid-template-columns:auto 1fr 1fr auto;gap:6px 14px;align-items:center;font-variant-numeric:tabular-nums;margin-top:10px}.dash>b{white-space:nowrap}
+.meter{height:12px;background:var(--line);border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;width:0}
 .read{min-height:22px;font-size:13.5px;color:var(--mut);font-variant-numeric:tabular-nums}
 </style></head>
 <body><div class="wrap">
@@ -43,19 +50,26 @@ th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}
 <div class="card"><h2>Tyre strategy</h2><p class="mut small">In the order they crossed the line, before any time penalties.</p><div class="key" id="tk"></div><div id="ts"></div></div></section>
 <section id="t" hidden><div class="card"><h2 id="wh"></h2><p class="mut small" id="wn"></p><div id="ws"></div><p class="mut small" id="wx" style="margin-top:10px"></p></div>
 <div class="card"><h2>Tyre wear across the season</h2><p class="mut small">Seconds lost per lap of tyre age. A dash means that tyre wasn't used enough to measure. Grey means the estimate isn't reliable.</p><div class="scroll"><table id="wt"></table></div></div></section>
+<section id="p" hidden><div class="card"><h2 id="ph"></h2><p class="mut small" id="pn"></p>
+<div class="play"><label>Show<select id="pm"></select></label><label id="pll">Lap<select id="pl"></select></label><label>Speed<select id="px"><option value="0.5">Half</option><option value="1" selected>Real time</option><option value="3">3x</option><option value="8">8x</option></select></label></div>
+<div class="play"><button id="pb" disabled>Play</button><input type="range" id="pr" min="0" max="1000" value="0" aria-label="Position in the lap"></div>
+<p class="read" id="gap" role="status" style="font-weight:600;color:var(--ink)"></p>
+<div class="cams"><div><p class="mut small">Close-up</p><svg id="pc" viewBox="0 0 600 380" role="img" aria-label="Close-up of both cars"></svg></div><div><p class="mut small">Whole track</p><svg id="pt" viewBox="0 0 600 380" role="img" aria-label="Both cars on the track map"></svg></div></div>
+<div class="dash" id="pd"></div></div>
+<div class="card"><h2>Speed</h2><div class="key" id="pk"></div><div id="rs"></div></div></section>
 <footer class="small mut"><p id="ft"></p><p>Data: <a href="https://github.com/TracingInsights">TracingInsights</a> (Apache 2.0), built with FastF1. Unofficial and not associated with Formula 1.</p></footer>
 </div>
 <script id="d" type="application/json">__DATA__</script>
 <script>
-const D=JSON.parse(document.getElementById('d').textContent),$=i=>document.getElementById(i),R=D.races;
+const D=JSON.parse(document.getElementById('d').textContent),$=i=>document.getElementById(i),R=D.races,ALL=[...R,...(D.classics||[])];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mmss=t=>t==null?'':`${Math.floor(t/60)}:${(t%60).toFixed(3).padStart(6,'0')}`,last=n=>n.split(' ').slice(1).join(' ')||n;
 const TY={S:'Soft',M:'Medium',H:'Hard',I:'Intermediate',W:'Wet',U:'Unknown'};
 $('ttl').textContent=`F1 ${D.year}: how races and laps were won`;
-$('race').innerHTML=R.map((r,i)=>`<option value="${i}">${esc(r.event)}</option>`).join('');$('race').value=R.length-1;
-const tabs=[['q','Qualifying lap'],['r','Race'],['t','Tyre wear']];
+$('race').innerHTML=R.map((r,i)=>`<option value="${i}">${esc(r.event)}</option>`).join('')+(ALL.length>R.length?`<optgroup label="Classics">${ALL.slice(R.length).map((r,i)=>`<option value="${R.length+i}">${r.year} ${esc(r.event)}</option>`).join('')}</optgroup>`:'');$('race').value=R.length-1;
+const tabs=[['q','Qualifying lap'],['r','Race'],['p','Replay'],['t','Tyre wear']];
 $('nav').innerHTML=tabs.map(([i,l],k)=>`<button role="tab" aria-selected="${!k}" data-t="${i}">${l}</button>`).join('');
-$('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;tabs.forEach(([i])=>$(i).hidden=i!==t);[...$('nav').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t))};
+$('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;tabs.forEach(([i])=>$(i).hidden=i!==t);[...$('nav').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));t==='p'?openReplay():stop()};
 let r,A,B,ca,cb,dash;
 const nm=d=>esc(last(r.drivers[d].name));
 function rgb(h){return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
@@ -63,7 +77,7 @@ function rgb(h){return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
 function safe(h){const dark=matchMedia('(prefers-color-scheme:dark)').matches;let c=rgb(h);for(let i=0;i<12;i++){const l=(.2126*c[0]+.7152*c[1]+.0722*c[2])/255;if(dark?l>.33:l<.55)break;c=c.map(v=>dark?v+(255-v)*.15:v*.9)}return`rgb(${c.map(Math.round)})`}
 const line=(c,d)=>`<svg viewBox="0 0 26 10"><line x1="0" x2="26" y1="5" y2="5" stroke="${c}" stroke-width="3" ${d?'stroke-dasharray="6 4"':''}/></svg>`;
 const key=()=>`<span>${line(ca)}${nm(A)}</span><span>${line(cb,dash)}${nm(B)}</span>`;
-function setRace(keep){r=R[$('race').value];const o=[...r.order,...Object.keys(r.quali).filter(d=>!r.order.includes(d))].sort((x,y)=>r.drivers[x].name.localeCompare(r.drivers[y].name));
+function setRace(keep){r=ALL[$('race').value];const o=[...r.order,...Object.keys(r.quali).filter(d=>!r.order.includes(d))].sort((x,y)=>r.drivers[x].name.localeCompare(r.drivers[y].name));
  const h=o.map(d=>`<option value="${d}">${esc(r.drivers[d].name)}</option>`).join('');$('a').innerHTML=$('b').innerHTML=h;
  $('a').value=keep&&o.includes(A)?A:r.order[0];$('b').value=keep&&o.includes(B)&&B!==$('a').value?B:r.order.find(d=>d!==$('a').value);draw()}
 $('race').onchange=()=>setRace(true);$('a').onchange=$('b').onchange=()=>draw();
@@ -71,7 +85,7 @@ const path=(x,y)=>{let s='',p=0;for(let i=0;i<x.length;i++){if(y[i]==null||!isFi
 const ticks=(a,b,n)=>{const s0=(b-a)/n||1,p=10**Math.floor(Math.log10(s0)),s=[1,2,5,10].map(k=>k*p).find(k=>k>=s0*.99)||10*p,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9;v+=s)o.push(+v.toFixed(6));return o};
 function draw(){A=$('a').value;B=$('b').value;ca=safe(r.drivers[A].color);cb=safe(r.drivers[B].color);dash=r.drivers[A].team===r.drivers[B].team;if(dash)cb='var(--ink)';dash=true;
  const dt=new Date(r.date+'T12:00');$('sub').textContent=`${r.event}, ${dt.toLocaleDateString([], {day:'numeric',month:'long',year:'numeric'})}. Won by ${r.drivers[r.order[0]].name} over ${r.laps} laps.${r.temp?` Track ${r.temp}°C`:''}${r.rain?', with rain':''}.`;
- quali();race();tyres()}
+ quali();race();tyres();stop();stale=true;if(!$('p').hidden)openReplay()}
 function quali(){const a=r.quali[A],b=r.quali[B];['qs','cg','map','qk','cn'].forEach(i=>$(i).innerHTML='');
  if(A===B){$('qh').textContent='Choose two different drivers';return}
  if(!a?.s||!b?.s){$('qh').textContent=`No full qualifying lap for ${last(r.drivers[!a?.s?A:B].name)}`;return}
@@ -121,6 +135,74 @@ function tyres(){const t=r.tyres;$('ws').innerHTML=$('wx').textContent='';
  const lo=Math.min(0,...w.map(v=>v[1].lo)),hi=Math.max(.02,...w.map(v=>v[1].hi)),Xx=v=>90+(v-lo)/(hi-lo)*850;
  $('ws').innerHTML=`<svg viewBox="0 0 1000 ${w.length*48+42}" role="img" aria-label="Tyre wear by compound">${ticks(lo,hi,6).map(v=>`<line x1="${Xx(v)}" x2="${Xx(v)}" y1="0" y2="${w.length*48}" stroke="var(--${Math.abs(v)<1e-9?'mut':'line'})"/><text x="${Xx(v)}" y="${w.length*48+18}" text-anchor="middle">${v}</text>`).join('')}${w.map(([k,v],i)=>{const y=i*48+12;return`<text x="0" y="${y+17}" style="fill:var(--ink);font-weight:600;font-size:14px">${NAME[k]}</text><rect x="${Math.min(Xx(0),Xx(v.s))}" y="${y}" width="${Math.abs(Xx(v.s)-Xx(0))}" height="24" rx="3" fill="var(--${k[0]})"/><line x1="${Xx(v.lo)}" x2="${Xx(v.hi)}" y1="${y+12}" y2="${y+12}" stroke="var(--ink)" stroke-width="2"/>`}).join('')}<text x="984" y="${w.length*48+33}" text-anchor="end">Seconds lost per lap of tyre age</text></svg>`;
  $('wx').textContent=`From ${t.laps.toLocaleString()} clean laps. Tested on tyre stints it hadn't seen, the model's typical error was ${t.cv_model.toFixed(2)}s a lap, against ${t.cv_no_age.toFixed(2)}s from the same model without tyre age and ${t.cv_naive.toFixed(2)}s from each driver's average.${w.some(([,v])=>v.hi<0)?' A negative number means cars got faster as the tyres aged, usually because the track was improving faster than the tyres were wearing.':''}`}}
+// ---------------------------------------------------------------- replay
+// Qualifying laps are built into the page. Race laps are far too many for that, so they are fetched when asked for.
+let stale=true,clip=null,raf=0,clock=0,ticket=0;const laps={};
+const num=v=>v==='None'||v==null?NaN:+v;
+function openReplay(){if(!stale)return;stale=false;
+ const a=r.race[A],b=r.race[B],both=a&&b?a.lap.filter(l=>b.lap.includes(l)):[],q=r.quali[A]?.s&&r.quali[B]?.s;
+ $('pm').innerHTML=(q?'<option value="q">Qualifying, best laps</option>':'')+(both.length?'<option value="r">Race, as it happened</option><option value="s">Race, from the same start</option>':'');
+ $('pl').innerHTML=both.map(l=>`<option>${l}</option>`).join('');
+ // Old races open on their last lap, which is why they're here.
+ if(both.length)$('pl').value=both.at(-1);if(r.year!==D.year&&both.length)$('pm').value='r';loadReplay()}
+$('pm').onchange=$('pl').onchange=()=>loadReplay();
+function qualiLap(d){const v=r.quali[d],n=v.s.length;return{t:v.t,s:v.s,th:v.th,b:[...v.b].map(Number),g:null,f:v.t.map((_,i)=>i/(n-1)),x:r.track[0],y:r.track[1]}}
+async function raceLap(d,l){const u=`${D.source}/${r.year}/main/${encodeURIComponent(r.event)}/Race/${d}/${l}_tel.json`;
+ if(!laps[u]){const z=await fetch(u);if(!z.ok)throw Error(z.status===404?'missing':'server');const j=await z.json(),v=j.tel||j,o={t:[],s:[],th:[],b:[],g:[],f:[],x:[],y:[]};let lt=-1e9,lf=-1;
+  v.time.forEach((_,i)=>{const t=num(v.time[i]),f=num(v.rel_distance[i]),s=num(v.speed[i]);if(!(t>lt)||!(f>=lf)||!isFinite(s))return;lt=t;lf=f;
+   o.t.push(t);o.f.push(Math.min(1,Math.max(0,f)));o.s.push(s);o.th.push(num(v.throttle[i]));o.b.push(num(v.brake[i])>0?1:0);o.g.push(num(v.gear[i]));o.x.push(num(v.x[i]));o.y.push(num(v.y[i]))});
+  if(o.t.length<50)throw Error('missing');
+  // Some laps have no position. Place the car on the track map by how far round the lap it is.
+  if(o.x.filter(isFinite).length<o.x.length*.9){const n=r.track[0].length-1;['x','y'].forEach((k,q)=>o[k]=o.f.map(f=>mix(r.track[q],f*n)))}
+  laps[u]=o}return laps[u]}
+const mix=(a,i)=>{const k=Math.min(a.length-2,Math.max(0,Math.floor(i))),w=Math.min(1,Math.max(0,i-k));return a[k]+(a[k+1]-a[k])*w};
+const find=(a,v)=>{let lo=0,hi=a.length-1;if(v<=a[0])return 0;if(v>=a[hi])return hi;while(hi-lo>1){const m=(lo+hi)>>1;a[m]<=v?lo=m:hi=m}return lo+(v-a[lo])/(a[hi]-a[lo]||1)};
+// When a car started a lap, on the race clock: the moment it finished the one before.
+function lapStart(d,l){const v=r.race[d],i=v.lap.indexOf(l),p=v.lap.indexOf(l-1);return p>=0&&v.ses[p]!=null?v.ses[p]:v.ses[i]!=null&&v.time[i]!=null?v.ses[i]-v.time[i]:null}
+function stop(){cancelAnimationFrame(raf);raf=0;$('pb').textContent='Play'}
+async function loadReplay(){stop();clip=null;clock=0;$('pb').disabled=true;$('pr').value=0;const me=++ticket,m=$('pm').value,l=+$('pl').value;$('pll').hidden=m==='q';
+ ['pc','pt','pd','rs','pk','gap'].forEach(i=>$(i).innerHTML='');$('pn').textContent='';
+ if(A===B||!m){$('ph').textContent=A===B?'Choose two different drivers':'No laps to compare for these drivers';return}
+ $('ph').textContent='Loading the car data...';
+ try{const[a,b]=m==='q'?[qualiLap(A),qualiLap(B)]:await Promise.all([raceLap(A,l),raceLap(B,l)]);if(me!==ticket)return;
+  let oa=0,ob=0,real=false;if(m==='r'){const p=lapStart(A,l),q=lapStart(B,l);if(p!=null&&q!=null){oa=p-Math.min(p,q);ob=q-Math.min(p,q);real=true}}
+  a.o=oa;b.o=ob;clip={a,b,real,end:Math.max(a.t.at(-1)+oa,b.t.at(-1)+ob)};drawReplay(m,l);$('pb').disabled=false;show()}
+ catch(e){if(me!==ticket)return;$('ph').textContent=e.message==='missing'?'No car data was recorded for one of these laps':"Couldn't load the car data";$('pn').textContent=e.message==='missing'?'Try another lap.':'Race laps are downloaded when you open them, so check your internet connection. Qualifying works offline.'}}
+const tag=(c)=>`<g class="tag"><rect width="150" height="26" rx="2"/><rect width="5" height="26" style="fill:${c}"/><text x="13" y="18" style="font-size:15px;fill:#fff"></text></g>`;
+const car=c=>`<g class="car"><path d="M-22-4L-22 4L-14 6L6 4L22 2L22-2L6-4L-14-6Z" fill="${c}" stroke="var(--card)" stroke-width="1.5"/><path d="M-19-9h8v4h-8zM-19 5h8v4h-8zM8-8h7v4h-7zM8 4h7v4h-7z" fill="#16181d" stroke="var(--card)" stroke-width=".7"/></g>`;
+function drawReplay(m,l){const{a,b}=clip,[x,y]=r.track;
+ $('ph').innerHTML=m==='q'?`${nm(A)} and ${nm(B)}, best qualifying laps`:`${nm(A)} and ${nm(B)}, race lap ${l} of ${r.laps}`;
+ $('pn').textContent=(m==='q'?'Both laps start together, as if the cars were on track at the same time.':clip.real?'The real gap on the road, from the race clock.':'Both cars start the lap together, so you can compare speed.')+' Speed, pedals and gear were recorded by the cars. Positions between recordings are filled in.';
+ const pad=34,x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y),k=Math.min((600-2*pad)/(x1-x0),(380-2*pad)/(y1-y0)),ox=(600-(x1-x0)*k)/2,oy=(380-(y1-y0)*k)/2;
+ clip.map=(u,v)=>[ox+(u-x0)*k,oy+(y1-v)*k];const pt=x.map((v,i)=>clip.map(v,y[i])),line=path(pt.map(v=>v[0]),pt.map(v=>v[1]));
+ $('pt').innerHTML=`<path d="${line}Z" fill="none" stroke="var(--line)" stroke-width="9" stroke-linejoin="round"/><path d="${line}Z" fill="none" stroke="var(--mut)" stroke-width="1"/><circle r="7" fill="${cb}" stroke="var(--card)" stroke-width="2"/><circle r="7" fill="${ca}" stroke="var(--card)" stroke-width="2"/>`;
+ $('pc').innerHTML=`<g id="cam"><path id="road" fill="none" stroke="var(--line)" stroke-linejoin="round" stroke-width="58"/><path id="mid" fill="none" stroke="var(--mut)" stroke-dasharray="10 12"/></g>${car(cb)}${car(ca)}<line stroke="${cb}"/><line stroke="${ca}"/>${tag(cb)}${tag(ca)}`;
+ const g=(d,c)=>`<b style="color:${c}">${nm(d)}</b><div><span class="small mut">Throttle</span><div class="meter"><i style="background:#2e9e4f"></i></div></div><div><span class="small mut">Brake</span><div class="meter"><i style="background:#d5281f"></i></div></div><span class="gear"></span>`;
+ $('pd').innerHTML=g(A,ca)+g(B,cb);
+ $('pk').innerHTML=key();const L=r.length/1000,X=f=>44+f*940,hi=Math.max(...a.s,...b.s)+10,Y=v=>230-v/hi*205;clip.X=X;clip.Y=Y;
+ $('rs').innerHTML=`<svg viewBox="0 0 1000 275" role="img" aria-label="Speed by distance">${ticks(0,hi,4).map(v=>`<line x1="44" x2="984" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="38" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')}${ticks(0,L,6).map(v=>`<text x="${X(v/L)}" y="250" text-anchor="middle">${v}</text>`).join('')}<text x="44" y="14">Speed (km/h)</text><text x="984" y="268" text-anchor="end">Lap distance (km)</text>
+ <clipPath id="ka"><rect x="0" y="0" height="240" width="0"/></clipPath><clipPath id="kb"><rect x="0" y="0" height="240" width="0"/></clipPath>
+ <path d="${path(b.f.map(X),b.s.map(Y))}" fill="none" stroke="${cb}" stroke-width="2.4" stroke-dasharray="6 4" clip-path="url(#kb)"/><path d="${path(a.f.map(X),a.s.map(Y))}" fill="none" stroke="${ca}" stroke-width="2.4" clip-path="url(#ka)"/><circle id="da" r="6" fill="${ca}"/><circle id="db" r="6" fill="${cb}"/></svg>`}
+function at(c){const t=clock-c.o,i=find(c.t,t+c.t[0]),k=Math.floor(i),h=Math.min(c.t.length-1,k+2),j=Math.max(0,h-4);
+ return{f:mix(c.f,i),s:Math.round(mix(c.s,i)),th:c.th[k],b:c.b[k],g:c.g?.[k],x:mix(c.x,i),y:mix(c.y,i),dir:Math.atan2(-(c.y[h]-c.y[j]),c.x[h]-c.x[j])*180/Math.PI,wait:t<0,done:t>=c.t.at(-1)-c.t[0]}}
+function show(){if(!clip)return;const a=at(clip.a),b=at(clip.b),S=(n,o)=>{for(const k in o)n.setAttribute(k,o[k])};
+ const pa=clip.map(a.x,a.y),pb=clip.map(b.x,b.y),dots=$('pt').querySelectorAll('circle');S(dots[0],{cx:pb[0],cy:pb[1]});S(dots[1],{cx:pa[0],cy:pa[1]});
+ // The close-up follows both cars and zooms out as they separate. Track units are tenths of a metre.
+ const far=Math.hypot(a.x-b.x,a.y-b.y),z=Math.max(.02,Math.min(.35,300/Math.max(far,1))),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,P=(u,v)=>[300+(u-mx)*z,190-(v-my)*z],[tx,ty]=r.track,road=path(tx.map((u,i)=>P(u,0)[0]),ty.map(v=>P(0,v)[1]))+'Z';
+ S($('road'),{d:road,'stroke-width':Math.max(14,150*z)});S($('mid'),{d:road});
+ const qa=P(a.x,a.y),qb=P(b.x,b.y),cars=$('pc').querySelectorAll('.car'),tags=$('pc').querySelectorAll('.tag'),ln=$('pc').querySelectorAll('line');
+ [[cars[0],qb,b],[cars[1],qa,a]].forEach(([n,q,c])=>S(n,{transform:`translate(${q[0]} ${q[1]}) rotate(${c.dir}) scale(1.35)`}));
+ const up=qa[1]<=qb[1];[[tags[0],ln[0],qb,b,B,!up],[tags[1],ln[1],qa,a,A,up]].forEach(([n,e,q,c,d,above])=>{const tx=Math.max(4,Math.min(446,q[0]-75)),ty=Math.max(4,Math.min(350,q[1]+(above?-58:32)));S(n,{transform:`translate(${tx} ${ty})`});n.querySelector('text').textContent=`${d}  ${c.s} km/h`;S(e,{x1:q[0],y1:q[1]+(above?-10:10),x2:q[0],y2:above?ty+26:ty})});
+ const m=$('pd').querySelectorAll('.meter i'),gr=$('pd').querySelectorAll('.gear');[a,b].forEach((c,i)=>{m[2*i].style.width=Math.min(100,c.th||0)+'%';m[2*i+1].style.width=c.b?'100%':'0';gr[i].textContent=c.g>=0?`Gear ${c.g}`:''});
+ [['a',a],['b',b]].forEach(([k,c])=>{$('k'+k).firstElementChild.setAttribute('width',clip.X(c.f));S($('d'+k),{cx:clip.X(c.f),cy:clip.Y(c.s)})});
+ const box=$('rs');if(box.scrollWidth>box.clientWidth)box.scrollLeft=clip.X(Math.max(a.f,b.f))/1000*box.scrollWidth-box.clientWidth*.6;
+ $('pr').value=clock/clip.end*1000;
+ // Gap: how long ago the car in front passed the place where the car behind is now.
+ const lead=a.f>=b.f?clip.a:clip.b,back=a.f>=b.f?clip.b:clip.a,p=Math.min(a.f,b.f),gap=clock-(lead.o+mix(lead.t,find(lead.f,p))-lead.t[0]);
+ $('pr').setAttribute('aria-valuetext',`${clock.toFixed(1)} seconds`);$('gap').textContent=a.wait||b.wait?`${last(r.drivers[a.wait?A:B].name)} hasn't started this lap yet`:a.done||b.done?`${last(r.drivers[clip.a.t.at(-1)-clip.a.t[0]+clip.a.o<=clip.b.t.at(-1)-clip.b.t[0]+clip.b.o?A:B].name)} crossed the line ${Math.abs(clip.a.t.at(-1)-clip.a.t[0]+clip.a.o-clip.b.t.at(-1)+clip.b.t[0]-clip.b.o).toFixed(2)}s ahead`:gap<.005?'The cars are level':`${last(r.drivers[lead===clip.a?A:B].name)} is ${gap.toFixed(2)}s ahead`}
+$('pb').onclick=()=>{if(raf){stop();return}if(!clip)return;if(clock>=clip.end)clock=0;$('pb').textContent='Pause';let was=performance.now();
+ const go=now=>{clock=Math.min(clip.end,clock+Math.min(.25,(now-was)/1000)*+$('px').value);was=now;show();if(clock>=clip.end)return stop();raf=requestAnimationFrame(go)};raf=requestAnimationFrame(go)};
+$('pr').oninput=()=>{if(clip){clock=$('pr').value/1000*clip.end;show()}};
 $('wt').innerHTML='<tr><th>Race</th><th>Soft</th><th>Medium</th><th>Hard</th><th>Track</th></tr>'+R.map(x=>`<tr><td>${esc(x.event.replace(' Grand Prix',''))}${x.rain?' <span class="mut small">rain</span>':''}</td>${['SOFT','MEDIUM','HARD'].map(k=>{const v=x.tyres?.wear[k];return v?`<td ${!useful(x.tyres)||v.lo<=0&&v.hi>=0?'class="mut"':''} title="95% range ${v.lo} to ${v.hi}">${v.s.toFixed(3)}</td>`:'<td class="mut">–</td>'}).join('')}<td class="mut">${x.temp??'–'}°C</td></tr>`).join('');
 $('ft').textContent=`${R.length} race${R.length===1?'':'s'}. Updated ${new Date(D.generated).toLocaleString([], {day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}.`;
 setRace(false);

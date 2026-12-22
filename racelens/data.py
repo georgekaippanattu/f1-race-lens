@@ -11,6 +11,8 @@ import pandas as pd
 import requests
 
 SOURCE = "https://raw.githubusercontent.com/TracingInsights"
+# Older races worth replaying, shown in their own group in the race menu.
+CLASSICS = [(2021, "Abu Dhabi")]
 CACHE = Path("data_cache")
 # Races missing from a season are skipped. Add new venues here.
 EVENTS = ["Australian", "Chinese", "Japanese", "Bahrain", "Saudi Arabian", "Miami",

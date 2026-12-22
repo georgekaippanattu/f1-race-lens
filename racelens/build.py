@@ -85,7 +85,7 @@ def race(year: int, name: str) -> dict | None:
     # Laps when most of the field was under yellow flags, a safety car or a red flag.
     flag = r.groupby("lap").status.apply(lambda s: s.str.contains("[4567]").mean() > 0.5)
     temp = [t for t in weather.get("wTT", []) if t != "None"]
-    return {"event": event, "date": str(info.get("t0_date", ""))[:10], "laps": total,
+    return {"year": year, "event": event, "date": str(info.get("t0_date", ""))[:10], "laps": total,
             "drivers": {d: people.get(d, {"name": d, "team": "", "color": "#888888"})
                         for d in set(laps) | set(quali)},
             "order": order, "quali": quali, "race": laps, "track": track, "turns": turns,
@@ -119,7 +119,8 @@ def season(year: int | None = None, out: str = "site/index.html",
             break
     else:
         raise SystemExit(f"No races found for {year or now}")
-    payload = {"year": y, "races": races,
+    classics = [] if year or only else [d for y0, name in data.CLASSICS for d in collect(y0, [name])]
+    payload = {"year": y, "races": races, "classics": classics, "source": data.SOURCE,
                "generated": datetime.now(timezone.utc).isoformat(timespec="minutes")}
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = (HERE / "dashboard.html").read_text(encoding="utf-8")

@@ -108,3 +108,16 @@ def test_new_season_takes_over_after_its_first_race(monkeypatch, tmp_path):
     assert '"year":2026' in page()          # winter break: keep showing last season
     ready.add(2027)
     assert '"year":2027' in page()
+
+
+def test_classics_only_appear_on_the_full_season_page(monkeypatch, tmp_path):
+    asked = []
+
+    def collect(y, only=None):
+        asked.append((y, only))
+        return [{"date": str(y), "year": y}]
+    monkeypatch.setattr(build, "collect", collect)
+    build.season(year=2025, out=str(tmp_path / "a.html"))
+    assert asked == [(2025, None)]
+    page = build.season(out=str(tmp_path / "b.html")).read_text(encoding="utf-8")
+    assert (2021, ["Abu Dhabi"]) in asked and '"classics":[{' in page and '"source":"https://' in page
